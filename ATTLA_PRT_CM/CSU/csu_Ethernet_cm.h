@@ -1,4 +1,4 @@
-/**********************************************************************
+﻿/**********************************************************************
    Nexcom Co., Ltd.
    Filename         : csu_Ethernet_cm.h
    Version          : 00.09
@@ -26,7 +26,7 @@
  * 체계 연동통제안(ICD) ID 및 메시지 코드 정의
  * --------------------------------------------------------------- */
 #define ETH_FC_ID               (0x01U)   /* 화포통제컴퓨터 ID (임시) */
-#define ETH_MY_ID               (0x02U)   /* ATTLA_T ID (임시) */
+#define ETH_MY_ID               (0x02U)   /* ATTLA_PRT ID (임시) */
 
 /* 메시지 Code 정의 */
 #define ETH_CODE_BOOT_DONE      (0x10U)   /* 망 가입 요청 (Boot Done) */
@@ -198,3 +198,4 @@ void sendAckResponse(uint8_t ackResult, uint16_t ackInfo, uint32_t timestamp, ui
 void Ethernet_StateMachine(void);
 
 #endif /* CSU_ETHERNET_H */
+

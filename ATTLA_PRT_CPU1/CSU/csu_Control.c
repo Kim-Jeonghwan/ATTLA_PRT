@@ -133,9 +133,6 @@ void Control_SystemOperation(void)
     // 3. 위치(각도) 정보 획득 및 처리 CSU
     Encoder_UpdatePosition();
 
-    // 4. 모터 드라이버 상태 정보 획득 및 처리 CSU
-    MotorDriver_UpdateStatus();
-
     // 5. 주기점검(CBIT) CSU (모터 제어 이전 수행)
     Bit_RunCBIT();
 

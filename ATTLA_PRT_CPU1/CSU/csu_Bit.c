@@ -1,15 +1,16 @@
 /**********************************************************************
     Nexcom Co., Ltd.
     Filename         : csu_Bit.c
-    Version          : 00.11
+    Version          : 00.12
     Description      : 1x PWM 구조용 간소화된 BIT 로직 (CSU)
     Programmer       : Kim Jeonghwan
-    Last Updated     : 2026. 07. 02. (Pmn24V 결함 판정 로직 정/역방향 수정)
+    Last Updated     : 2026. 07. 09. (DrvnFault 확인 로직 제거)
 **********************************************************************/
 
 /*
  * Modification History
  * --------------------
+ * 2026. 07. 09. - DrvnFault 삭제 결정에 따른 Bit_GateFault_Check 로직 제거
  * 2026. 07. 02. - Pmn24V 결함 판정 로직 수정 (Active Low 정상 반영)
  * 2026. 07. 01. - 초기화 구문 상세 한글 주석 추가 (코딩 규칙 적용)
  * 2026. 06. 30. - xDio 참조 변수명 리팩토링 (Pmn24V, DrvnFault 표기 적용)
@@ -165,14 +166,8 @@ void Bit_OvVoltage_Check(void) {
  * @return   void
  */
 void Bit_GateFault_Check(void) {
-  // DRV8343 nFAULT 확인 로직
-  // nFAULT 핀은 Active Low 이므로 '0'일 때 에러 상태입니다.
-  // 디바운싱 처리된 xDio.DrvnFault 변수를 참조합니다.
-  if (xDio.DrvnFault == 0U) {
-    xBit.faultDrv8343nFault = 1U;
-    xBit.faultFlagSet = 1U;
-    xBit.informAll |= 0x00010000U;
-  }
+  // DRV8343 하드웨어 결함 검출 기능은 사용하지 않기로 결정됨(DrvnFault 삭제)
+  // 2026. 07. 09. 에러 방지를 위해 관련 확인 로직 비활성화
 }
 
 /**

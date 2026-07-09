@@ -57,6 +57,35 @@ PID_Controller_t currPid;
 PID_Controller_t speedPid;
 PID_Controller_t posPid;
 
+// 6-Step Block Commutation 테이블 (120도 위상차, 정방향/역방향)
+typedef struct {
+    Epwm_PhaseState_t stateU;
+    Epwm_PhaseState_t stateV;
+    Epwm_PhaseState_t stateW;
+} CommutationState_t;
+
+static const CommutationState_t CommTable_Forward[8] = {
+    {EPWM_PHASE_OFF,       EPWM_PHASE_OFF,       EPWM_PHASE_OFF},       // 0: Invalid
+    {EPWM_PHASE_SWITCHING, EPWM_PHASE_OFF,       EPWM_PHASE_LOW_ON},    // 1: (001) U-PWM, W-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_SWITCHING, EPWM_PHASE_LOW_ON},    // 2: (010) V-PWM, W-LOW_ON
+    {EPWM_PHASE_LOW_ON,    EPWM_PHASE_SWITCHING, EPWM_PHASE_OFF},       // 3: (011) V-PWM, U-LOW_ON
+    {EPWM_PHASE_LOW_ON,    EPWM_PHASE_OFF,       EPWM_PHASE_SWITCHING}, // 4: (100) W-PWM, U-LOW_ON
+    {EPWM_PHASE_SWITCHING, EPWM_PHASE_LOW_ON,    EPWM_PHASE_OFF},       // 5: (101) U-PWM, V-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_LOW_ON,    EPWM_PHASE_SWITCHING}, // 6: (110) W-PWM, V-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_OFF,       EPWM_PHASE_OFF}        // 7: Invalid
+};
+
+static const CommutationState_t CommTable_Reverse[8] = {
+    {EPWM_PHASE_OFF,       EPWM_PHASE_OFF,       EPWM_PHASE_OFF},       // 0: Invalid
+    {EPWM_PHASE_LOW_ON,    EPWM_PHASE_OFF,       EPWM_PHASE_SWITCHING}, // 1: (001) W-PWM, U-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_LOW_ON,    EPWM_PHASE_SWITCHING}, // 2: (010) W-PWM, V-LOW_ON
+    {EPWM_PHASE_SWITCHING, EPWM_PHASE_LOW_ON,    EPWM_PHASE_OFF},       // 3: (011) U-PWM, V-LOW_ON
+    {EPWM_PHASE_SWITCHING, EPWM_PHASE_OFF,       EPWM_PHASE_LOW_ON},    // 4: (100) U-PWM, W-LOW_ON
+    {EPWM_PHASE_LOW_ON,    EPWM_PHASE_SWITCHING, EPWM_PHASE_OFF},       // 5: (101) V-PWM, W-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_SWITCHING, EPWM_PHASE_LOW_ON},    // 6: (110) V-PWM, U-LOW_ON
+    {EPWM_PHASE_OFF,       EPWM_PHASE_OFF,       EPWM_PHASE_OFF}        // 7: Invalid
+};
+
 
 /*
 @function    void MotorCtrl_Init(void)
@@ -93,7 +122,7 @@ void MotorCtrl_Init(void)
     xMotorCtrlLimit.safeZeroSetTick100us = 5000U;    // 완전 정지 확인 안전 대기 시간을 500ms(5000틱)로 셋업
 
     // 하위 Driver 상태 초기화
-    MotorDriver_Init();                              // DRV8343 모터 드라이버 하드웨어 초기화 래퍼 호출
+    // (DRV8343 초기화 제거됨. EPWM 초기화는 hal_DspInit에서 완료)
     
     // PID 초기화 (Kp, Ki, Kd, Ks, dt, max_out, min_out)
     // 전류 제어기는 100us (0.0001s) 루프에서 동작 (표준 PI)
@@ -139,28 +168,54 @@ void MotorCtrl_UpdateFeedback(void)
 
 /*
 @function    void MotorCtrl_SetOutput(float32_t outputDuty)
-@brief      1x PWM Duty 및 방향 설정
+@brief      6-Step Block Commutation 3상 PWM Duty 설정
 @param      outputDuty: -100.0 ~ 100.0 (%)
 @return     void
 */
 void MotorCtrl_SetOutput(float32_t outputDuty)
 {
-    if (outputDuty > 0.0f)
+    // 1. 홀 센서 상태 읽기 (GPIO 11: A, GPIO 12: B, GPIO 13: C)
+    uint16_t hallA = GPIO_readPin(GPIO_PIN_HALL_A_IN);
+    uint16_t hallB = GPIO_readPin(GPIO_PIN_HALL_B_IN);
+    uint16_t hallC = GPIO_readPin(GPIO_PIN_HALL_C_IN);
+    uint16_t hallState = (hallC << 2) | (hallB << 1) | hallA;
+    
+    if (hallState > 7U) { hallState = 0U; } // 방어 코드
+
+    // 2. 방향 및 Duty 절대값 처리
+    bool isForward = true;
+    if (outputDuty < 0.0f)
     {
-        // 정방향
-        MotorDriver_SetDir(true);
-        if (outputDuty > MOTOR_DUTY_MAX) outputDuty = MOTOR_DUTY_MAX;
+        isForward = false;
+        outputDuty = -outputDuty;
+    }
+    
+    if (outputDuty > MOTOR_DUTY_MAX) 
+    {
+        outputDuty = MOTOR_DUTY_MAX;
+    }
+
+    // 3. 방향에 따른 6-스텝 시퀀스 매핑 적용
+    const CommutationState_t* pTable;
+    if (isForward)
+    {
+        pTable = &CommTable_Forward[hallState];
     }
     else
     {
-        // 역방향
-        MotorDriver_SetDir(false);
-        outputDuty = -outputDuty;
-        if (outputDuty > MOTOR_DUTY_MAX) outputDuty = MOTOR_DUTY_MAX;
+        pTable = &CommTable_Reverse[hallState];
     }
 
-    // 추상화된 HAL 함수 호출로 PWM Duty 적용 및 SW Force 제어 위임
-    Epwm_SetMotorDuty_1x(outputDuty);
+    // 만약 Hall 센서 에러 상태(000 또는 111)라면 강제 차단 보호
+    if ((hallState == 0U) || (hallState == 7U))
+    {
+        outputDuty = 0.0f;
+    }
+
+    // 4. 각 상에 PWM 상태 및 Duty 적용
+    Epwm_SetPhaseDutyAndState(EPWM_TIMER1_BASE, pTable->stateU, outputDuty);
+    Epwm_SetPhaseDutyAndState(EPWM_TIMER2_BASE, pTable->stateV, outputDuty);
+    Epwm_SetPhaseDutyAndState(EPWM_TIMER3_BASE, pTable->stateW, outputDuty);
 }
 
 /*

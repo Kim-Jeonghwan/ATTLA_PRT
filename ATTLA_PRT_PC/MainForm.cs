@@ -1,8 +1,8 @@
-/**********************************************************************
+﻿/**********************************************************************
    Nexcom Co., Ltd.
    Filename         : MainForm.cs
    Version          : 00.01
-   Description      : ATTLA_T PC Monitoring Dashboard MainForm
+   Description      : ATTLA_PRT PC Monitoring Dashboard MainForm
    Programmer       : Kim Jeonghwan
    Last Updated     : 2026. 06. 30. (UI 깜빡임 방지를 위한 컨트롤 AutoSize 속성 해제 및 DoubleBuffered 적용)
 **********************************************************************/
@@ -25,7 +25,7 @@ using System.Text.RegularExpressions;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ATTLA_T_PC
+namespace ATTLA_PRT_PC
 {
     public class MainForm : Form
     {
@@ -81,7 +81,7 @@ namespace ATTLA_T_PC
 
         public MainForm()
         {
-            this.Text = "ATTLA_T Monitoring & Dashboard";
+            this.Text = "ATTLA_PRT Monitoring & Dashboard";
             this.Size = new Size(2200, 1400); // Expanded Size
             this.MinimumSize = new Size(2200, 1400);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -456,7 +456,7 @@ namespace ATTLA_T_PC
             helpMenu.DropDown.ForeColor = Color.White;
 
             ToolStripMenuItem aboutItem = new ToolStripMenuItem("About (&A)", null, (s, e) => {
-                MessageBox.Show("ATTLA_T Monitoring & Dashboard\n\n" +
+                MessageBox.Show("ATTLA_PRT Monitoring & Dashboard\n\n" +
                                 "Version: 1.2 (Refactored BIT Logic)\n" +
                                 "Date: 2026. 06. 24.\n" +
                                 "Developer: Kim Jeonghwan (Nexcom)", 
@@ -814,3 +814,4 @@ namespace ATTLA_T_PC
         }
     }
 }
+

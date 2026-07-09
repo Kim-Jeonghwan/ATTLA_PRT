@@ -1,15 +1,16 @@
 /**********************************************************************
     Nexcom Co., Ltd.
     Filename         : csu_Dio.h
-    Version          : 00.06
+    Version          : 00.08
     Description      : 이산신호(DIO) 입력 처리 및 디바운싱 필터 모듈 (CSU)
     Programmer       : Kim Jeonghwan
-    Last Updated     : 2026. 07. 01. (모터 브레이크 제어핀 매크로 추가)
+    Last Updated     : 2026. 07. 09. (DrvnFault 구조체 멤버 롤백 및 삭제)
 **********************************************************************/
 
 /*
  * Modification History
  * --------------------
+ * 2026. 07. 09. - DrvnFault 삭제 결정에 따른 원복
  * 2026. 07. 01. - 모터 브레이크 제어핀(GPIO 35) 매크로 추가 (hal_Common.h에서 이동)
  * 2026. 07. 01. - 구조체 변수 상세 한글 주석 추가 (코딩 규칙 적용)
  * 2026. 06. 30. - 시스템 상태(LednNormal, LednFault) 반영을 위한 Dio_UpdateOutput 함수 원형 추가
@@ -35,7 +36,6 @@ typedef struct {
     uint16_t nLimit2Nc;      // 리미트 스위치 2번 NC (Normally Closed) 접점 입력 상태 (Active Low)
     uint16_t Pmn24V;         // 브레이크 전원 24V 이상 유무 감지 입력 (Active Low)
     uint16_t nCableLoop;     // 외부 통신/전원 케이블 연결 상태 감지 루프백 입력 (Active Low)
-    uint16_t DrvnFault;      // DRV8343 모터 드라이버 하드웨어 결함(nFAULT) 상태 입력 (Active Low)
     uint16_t nHallA;         // 모터 홀센서 A상 입력 상태 (Active Low)
     uint16_t nHallB;         // 모터 홀센서 B상 입력 상태 (Active Low)
     uint16_t nHallC;         // 모터 홀센서 C상 입력 상태 (Active Low)

@@ -1,6 +1,6 @@
-using System;
+﻿using System;
 
-namespace ATTLA_T_PC
+namespace ATTLA_PRT_PC
 {
     public class StatusMessageData
     {
@@ -35,3 +35,4 @@ namespace ATTLA_T_PC
         void SendEthCommand(byte cmdCode, byte[] payload);
     }
 }
+

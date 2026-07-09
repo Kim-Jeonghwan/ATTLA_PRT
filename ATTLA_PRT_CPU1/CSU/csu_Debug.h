@@ -1,4 +1,4 @@
-/**********************************************************************
+﻿/**********************************************************************
     Nexcom Co., Ltd.
     Filename         : csu_Debug.h
     Version          : 00.06
@@ -26,7 +26,7 @@
 
 /* --- ID 매크로 설정 --- */
 #define DBG_PC_ID               0x10    // 노트북 PC ID (임의 설정)
-#define DBG_MY_ID               0x11    // ATTLA_T ID (임의 설정)
+#define DBG_MY_ID               0x11    // ATTLA_PRT ID (임의 설정)
 
 /* --- 메시지 Code 정의 --- */
 #define DBG_CODE_TELEMETRY      0x20    // 모터 상태 텔레메트리 자동 송신
@@ -41,7 +41,7 @@
 /* 패킷 헤더 (12 Bytes, 체계 연동 통제안 구조를 호환 유지) */
 typedef struct {
     uint32_t Timestamp;     // 송신 시점의 틱 카운트 또는 0 (단위: 시스템 틱)
-    uint8_t Source_ID;      // 송신 장치 고유 ID (예: 0x11 ATTLA_T)
+    uint8_t Source_ID;      // 송신 장치 고유 ID (예: 0x11 ATTLA_PRT)
     uint8_t Dest_ID;        // 수신 목적지 고유 ID (예: 0x10 PC)
     uint8_t Code;           // 메시지 명령어 식별 코드 (예: 텔레메트리, 폴트 초기화 등)
     uint8_t Request_ACK;    // 수신 응답(ACK) 요청 플래그 (현재 미사용)
@@ -109,3 +109,4 @@ void Debug_SendMessage(uint8_t code, uint8_t *pData, uint16_t dataLen);
 
 
 #endif // CSU_DEBUG_H
+

@@ -1,4 +1,4 @@
-// UdpEthProtocol.cs
+﻿// UdpEthProtocol.cs
 // Nexcom Co., Ltd.
 // Description : ATTLA-T 이더넷(UDP) 프로토콜 구현 (Ethernet_Specification.md 규격 준수)
 
@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Runtime.InteropServices;
 using System.Net.NetworkInformation;
-namespace ATTLA_T_PC
+namespace ATTLA_PRT_PC
 {
     public class UdpEthProtocol : IProtocol
     {
@@ -320,3 +320,4 @@ namespace ATTLA_T_PC
         }
     }
 }
+

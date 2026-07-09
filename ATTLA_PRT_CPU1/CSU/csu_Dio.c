@@ -1,15 +1,16 @@
 /**********************************************************************
     Nexcom Co., Ltd.
     Filename         : csu_Dio.c
-    Version          : 00.06
+    Version          : 00.08
     Description      : 이산신호(DIO) 입력 처리 및 디바운싱 필터 모듈 (CSU)
     Programmer       : Kim Jeonghwan
-    Last Updated     : 2026. 07. 01. (초기화 구문 상세 한글 주석 추가)
+    Last Updated     : 2026. 07. 09. (DrvnFault 디바운싱 로직 및 관련 변수 삭제)
 **********************************************************************/
 
 /*
  * Modification History
  * --------------------
+ * 2026. 07. 09. - DrvnFault 삭제 결정에 따른 원복 및 연관 초기화 코드 제거
  * 2026. 07. 01. - 초기화 구문 상세 한글 주석 추가 (코딩 규칙 적용)
  * 2026. 06. 30. - 시스템 상태 연동 DIO 출력 제어 (Dio_UpdateOutput) 함수 추가
  * 2026. 06. 30. - 디바운싱 내부 카운터(cnt_) 변수명 리팩토링 적용
@@ -40,7 +41,6 @@ void Dio_Init(void)
     xDio.nLimit2Nc = 1U;      // 리미트 스위치 2번 NC 기본값 초기화
     xDio.Pmn24V = 1U;         // 브레이크 전압 이상 유무 기본값 초기화
     xDio.nCableLoop = 1U;     // 케이블 루프백 기본값 초기화
-    xDio.DrvnFault = 1U;      // 드라이버 결함 핀 기본값 초기화
     xDio.nHallA = 1U;         // 홀센서 A상 기본값 초기화
     xDio.nHallB = 1U;         // 홀센서 B상 기본값 초기화
     xDio.nHallC = 1U;         // 홀센서 C상 기본값 초기화
@@ -85,7 +85,6 @@ void Dio_UpdateInput(void)
     static uint16_t cnt_nLimit2Nc = 0U;
     static uint16_t cnt_Pmn24V = 0U;
     static uint16_t cnt_nCableLoop = 0U;
-    static uint16_t cnt_DrvnFault = 0U;
     static uint16_t cnt_nHallA = 0U;
     static uint16_t cnt_nHallB = 0U;
     static uint16_t cnt_nHallC = 0U;
@@ -102,7 +101,6 @@ void Dio_UpdateInput(void)
     // 시스템 감시
     Dio_Debounce(GPIO_readPin(40U), &xDio.Pmn24V, &cnt_Pmn24V);
     Dio_Debounce(GPIO_readPin(46U), &xDio.nCableLoop, &cnt_nCableLoop);
-    Dio_Debounce(GPIO_readPin(10U), &xDio.DrvnFault, &cnt_DrvnFault);
     
     // 모터 홀센서
     Dio_Debounce(GPIO_readPin(11U), &xDio.nHallA, &cnt_nHallA);

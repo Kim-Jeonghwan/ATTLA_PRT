@@ -1,11 +1,11 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+﻿<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?fileVersion 4.0.0?><cproject storage_type_id="org.eclipse.cdt.core.XmlProjectDescriptionStorage">
     <storageModule moduleId="org.eclipse.cdt.core.settings">
         <cconfiguration id="com.ti.ccstudio.buildDefinitions.TMS470.Default.1214657332">
             <storageModule buildSystemId="org.eclipse.cdt.managedbuilder.core.configurationDataProvider" id="com.ti.ccstudio.buildDefinitions.TMS470.Default.1214657332" moduleId="org.eclipse.cdt.core.settings" name="CM_RAM">
                 <macros>
                     <stringMacro name="C2000WARE_DLIB_ROOT" type="VALUE_PATH_ANY" value="${COM_TI_C2000WARE_INSTALL_DIR}/driverlib/f2838x/driverlib_cm/"/>
-                    <stringMacro name="PROJECT_ROOT" type="VALUE_PATH_DIR" value="D:/Nexcom/Firmware/01_Project/04_ATTLA/ATTLA_T/ATTLA_T/ATTLA_T_CM"/>
+                    <stringMacro name="PROJECT_ROOT" type="VALUE_PATH_DIR" value="D:/Nexcom/Firmware/01_Project/04_ATTLA/ATTLA_PRT/ATTLA_PRT/ATTLA_PRT_CM"/>
                 </macros>
                 <externalSettings/>
                 <extensions>
@@ -182,3 +182,4 @@
         <project id="empty_c28x_cm_driverlib_project_cm.com.ti.ccstudio.buildDefinitions.TMS470.ProjectType.310581451" name="TMS470" projectType="com.ti.ccstudio.buildDefinitions.TMS470.ProjectType"/>
     </storageModule>
 </cproject>
+

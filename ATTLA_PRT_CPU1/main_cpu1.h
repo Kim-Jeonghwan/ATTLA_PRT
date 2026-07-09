@@ -64,7 +64,6 @@
 #include "hal_Epwm.h"
 #include "hal_Fram.h"
 #include "hal_Ipc_cpu1.h"
-#include "hal_MotorDriver.h"
 #include "hal_Ramfuncs.h"
 #include "hal_Spi.h"
 #include "hal_Timer.h"
@@ -80,7 +79,6 @@
 #include "csu_Led.h"
 #include "csu_LimitSwitch.h"
 #include "csu_MotorCtrl.h"
-#include "csu_MotorDriver.h"
 #include "csu_Pid.h"
 
 /* ************************** [[   define   ]]

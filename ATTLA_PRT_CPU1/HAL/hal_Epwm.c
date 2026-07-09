@@ -1,125 +1,186 @@
 /**********************************************************************
     Nexcom Co., Ltd.
     Filename         : hal_Epwm.c
-    Version          : 00.03
-    Description      : PWM 제어 (디버거 연결 시 Free Run 대응 및 클럭 분주 개선)
+    Version          : 00.05
+    Description      : PWM 제어 (UCC27211A 직접 3상 제어)
     Programmer       : Kim Jeonghwan
-    Last Updated     : 2026. 07. 01. (초기화 구문 상세 한글 주석 추가)
+    Last Updated     : 2026. 07. 09. (F2838x 최신 SDK Driverlib API 동기화 방식 반영)
 **********************************************************************/
 
 /*
  * Modification History
  * --------------------
- * 2026. 07. 01. - 초기화 구문 상세 한글 주석 추가 (코딩 규칙 적용)
+ * 2026. 07. 09. - F2838x 최신 EPWM 동기화 API 적용 (EPWM_enableSyncOutPulseSource, EPWM_setSyncInPulseSource 사용) 및 구형 데이지 체인 방식 제거
+ * 2026. 07. 02. - UCC27211A 게이트 드라이버용 3상 제어(EPWM1, 2, 3) 구성 (Active Low)
  * 2026. 06. 15. - SysCtl_setEPWMClockDivider(1) 추가로 200MHz TBCLK 정상 확보
  * 2026. 06. 15. - 디버거 연결 상태에서 록업 방지를 위해 FREE_RUN 모드 적용
- * 2026. 06. 12. - EPWM1 인터럽트 발생 설정(INT_EPWM1) 추가 (ADC 폴링 및 시퀀스 스위칭용)
- * 2026. 06. 11. - 주석 표준화 및 레거시 코드 정리
- * 2026. 06. 11. - 모터 1x PWM Duty 제어용 Epwm_SetMotorDuty_1x() 구현
- * 2026. 06. 11. - 파일 생성 및 기본 구조 작성
  */
 
-
 #include "hal_Epwm.h"
-/* ************************** [[   define   ]]  *********************************************************** */
 
-
-
-/* ************************** [[   global   ]]  *********************************************************** */
-/* ISR 정적 선언 (제거됨) */
+/* 내부 헬퍼 함수 선언 */
+static void Setup_Epwm_Module(uint32_t base, uint16_t isMaster);
 
 /*
 @function    void Initial_EpwmTimer(void)
-@brief      EPWM1 기반 100us 타이머 및 모터 PWM (EPWM1A / GPIO0) 초기화
+@brief      EPWM1, 2, 3 기반 3상 모터 PWM (GPIO 0~5) 초기화
 @param      void
 @return     void
-@remark
-    - EPWM1 모듈을 UP-DOWN 카운터 모드로 설정합니다.
-    - Period = 10,000 (200MHz 기준 100us 주기)
-    - EPWM1A (GPIO 0)를 모터 드라이버 PWM 출력 핀으로 설정합니다.
-    - Zero Event 인터럽트 활성화 후 ISR 등록
 */
 void Initial_EpwmTimer(void)
 {
-    /* EPWM1A (GPIO 0) 출력 핀 설정 */
+    /* EPWM 핀(GPIO 0~5) 출력 설정 */
     EALLOW;
     GPIO_setPinConfig(GPIO_0_EPWM1A);
-    GPIO_setPadConfig(0U, GPIO_PIN_TYPE_STD); // 표준 출력(Push-Pull) 모드 적용
-    GPIO_setDirectionMode(0U, GPIO_DIR_MODE_OUT); // 핀을 출력으로 설정
+    GPIO_setPinConfig(GPIO_1_EPWM1B);
+    GPIO_setPinConfig(GPIO_2_EPWM2A);
+    GPIO_setPinConfig(GPIO_3_EPWM2B);
+    GPIO_setPinConfig(GPIO_4_EPWM3A);
+    GPIO_setPinConfig(GPIO_5_EPWM3B);
+
+    uint16_t i;
+    for(i = 0U; i <= 5U; i++)
+    {
+        GPIO_setPadConfig(i, GPIO_PIN_TYPE_STD); // 표준 출력(Push-Pull)
+        GPIO_setDirectionMode(i, GPIO_DIR_MODE_OUT);
+    }
     EDIS;
 
-    /* EPWM1 클럭 활성화 */
-    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_EPWM1); // 내부 주변장치 클럭 공급 트리거
+    /* EPWM 1, 2, 3 클럭 활성화 */
+    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_EPWM1);
+    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_EPWM2);
+    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_EPWM3);
 
     /* EPWM 클럭 분주비를 1로 설정 (EPWMCLK = SYSCLK = 200MHz) */
     SysCtl_setEPWMClockDivider(SYSCTL_EPWMCLK_DIV_1);
 
-    /* EPWM1 리셋 후 초기화 */
-    EPWM_setTimeBaseCounterMode(EPWM_TIMER1_BASE, EPWM_COUNTER_MODE_UP_DOWN); // 삼각파(Up-Down) 모드 - 모터 제어 및 센터 얼라인 PWM에 적합
-    EPWM_setTimeBasePeriod(EPWM_TIMER1_BASE, (uint16_t)EPWM_TIMER1_PERIOD); // 주기 설정 (10,000 = 100us)
-    EPWM_setTimeBaseCounter(EPWM_TIMER1_BASE, 0U); // 타이머 카운터를 0부터 시작하도록 강제 초기화
-
-    /* 프리스케일러 설정: CLKDIV=1, HSPCLKDIV=1 → TBCLK = EPWMCLK = 200MHz */
-    EPWM_setClockPrescaler(EPWM_TIMER1_BASE,
-                           EPWM_TIMER1_CLK_DIV,
-                           EPWM_TIMER1_HCLK_DIV);
-
-    // [BUG FIX] CCS 디버거 사용 시 메인 진입이나 Breakpoint 등에서 멈췄을 때 EPWM 카운터가 완전히 죽어버리는 현상을 방지합니다.
-    EPWM_setEmulationMode(EPWM_TIMER1_BASE, EPWM_EMULATION_FREE_RUN); // 에뮬레이터 일시 정지 중에도 모터 및 PWM 클럭이 멈추지 않도록 프리런(Free-Run) 모드 적용
-
-    // 액션 한정기 설정 (Symmetric Active High PWM)
-    // Up-count CMPA 도달 시 Low, Down-count CMPA 도달 시 High (Duty 가변을 위한 기본 정책)
-    EPWM_setActionQualifierAction(EPWM_TIMER1_BASE, EPWM_AQ_OUTPUT_A, EPWM_AQ_OUTPUT_LOW, EPWM_AQ_OUTPUT_ON_TIMEBASE_UP_CMPA);
-    EPWM_setActionQualifierAction(EPWM_TIMER1_BASE, EPWM_AQ_OUTPUT_A, EPWM_AQ_OUTPUT_HIGH, EPWM_AQ_OUTPUT_ON_TIMEBASE_DOWN_CMPA);
-
-    // 최초 기동 시에는 출력 정지(Force Low) 상태로 설정합니다. (의도치 않은 모터 급발진 차단용 안전장치)
-    EPWM_setActionQualifierContSWForceAction(EPWM_TIMER1_BASE, EPWM_AQ_OUTPUT_A, EPWM_AQ_SW_OUTPUT_LOW);
-
-    /* ADC 트리거용 SOCA 활성화 (Zero Event 시 발생) */
-    EPWM_enableADCTrigger(EPWM_TIMER1_BASE, EPWM_SOC_A);
-    EPWM_setADCTriggerSource(EPWM_TIMER1_BASE, EPWM_SOC_A, EPWM_SOC_TBCTR_ZERO); // 업-다운 모드에서 카운터가 0이 될 때 ADC 변환을 시작하여 노이즈가 가장 적은 시점에 계측
-    EPWM_setADCTriggerEventPrescale(EPWM_TIMER1_BASE, EPWM_SOC_A, 1U); /* 매 1회(매 PWM 주기마다) 마다 SOCA 트리거 전송 */
-
-    /* 시스템 제어 시퀀스용 EPWM1 인터럽트 활성화 (Zero Event 시 발생) */
-    EPWM_setInterruptSource(EPWM_TIMER1_BASE, EPWM_INT_TBCTR_ZERO); // 카운터가 0이 되는(Zero) 하단 정점 포인트에서 메인 제어 루프 인터럽트(10kHz) 발생
-    EPWM_enableInterrupt(EPWM_TIMER1_BASE);
-    EPWM_setInterruptEventCount(EPWM_TIMER1_BASE, 1U); // 1 주기마다 ISR 동작 보장
-
-    // 클럭 동기화 (ePWM 활성화)
+    // ePWM 모듈 동기화 비활성화 (설정 중)
     EALLOW;
-    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC); // ePWM 모듈들 간의 동기를 맞추고 카운터를 일제히 구동 시작
+    SysCtl_disablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
+    EDIS;
+
+    /* 개별 EPWM 모듈 설정 (EPWM1은 Master, 2와 3은 Slave) */
+    Setup_Epwm_Module(EPWM_TIMER1_BASE, 1U);
+    Setup_Epwm_Module(EPWM_TIMER2_BASE, 0U);
+    Setup_Epwm_Module(EPWM_TIMER3_BASE, 0U);
+
+    /* 
+     * F2838x 동기화(Sync) 설정: 
+     * 중앙 집중형 SYNC 모듈 방식을 사용하므로 데이지 체인(Daisy-chain) 구성 대신
+     * 슬레이브(EPWM2, EPWM3)가 직접 마스터(EPWM1)의 Sync-Out 펄스를 Sync-In 소스로 바라보도록 명시적으로 설정합니다.
+     */
+    EPWM_setSyncInPulseSource(EPWM_TIMER2_BASE, EPWM_SYNC_IN_PULSE_SRC_SYNCOUT_EPWM1);
+    EPWM_setSyncInPulseSource(EPWM_TIMER3_BASE, EPWM_SYNC_IN_PULSE_SRC_SYNCOUT_EPWM1);
+
+    /* ADC 트리거용 SOCA 활성화 (EPWM1 기준) */
+    EPWM_enableADCTrigger(EPWM_TIMER1_BASE, EPWM_SOC_A);
+    EPWM_setADCTriggerSource(EPWM_TIMER1_BASE, EPWM_SOC_A, EPWM_SOC_TBCTR_ZERO);
+    EPWM_setADCTriggerEventPrescale(EPWM_TIMER1_BASE, EPWM_SOC_A, 1U);
+
+    /* 메인 제어루프 인터럽트 (EPWM1 기준) */
+    EPWM_setInterruptSource(EPWM_TIMER1_BASE, EPWM_INT_TBCTR_ZERO);
+    EPWM_enableInterrupt(EPWM_TIMER1_BASE);
+    EPWM_setInterruptEventCount(EPWM_TIMER1_BASE, 1U);
+
+    // ePWM 모듈 동기화 활성화 (동시 시작)
+    EALLOW;
+    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
     EDIS;
 }
 
-/*
-@function    void Epwm_SetMotorDuty_1x(float32_t dutyPercent)
-@brief      1x PWM 모드 Duty 및 SW Force 제어
-@param      dutyPercent: 0.0 ~ 100.0 (%)
-@return     void
-*/
-void Epwm_SetMotorDuty_1x(float32_t dutyPercent)
+static void Setup_Epwm_Module(uint32_t base, uint16_t isMaster)
 {
-    // EPWM1 주기 기준 Duty 계산 (Period = 10000 이라면, Duty% = CMPA)
-    // float 기반 연산 수행
-    uint16_t cmpa_val = (uint16_t)(dutyPercent * ((float32_t)EPWM_TIMER1_PERIOD / 100.0f));
+    EPWM_setTimeBaseCounterMode(base, EPWM_COUNTER_MODE_UP_DOWN);
+    EPWM_setTimeBasePeriod(base, (uint16_t)EPWM_TIMER_PERIOD);
+    EPWM_setTimeBaseCounter(base, 0U);
+    EPWM_setClockPrescaler(base, EPWM_TIMER_CLK_DIV, EPWM_TIMER_HCLK_DIV);
+    EPWM_setEmulationMode(base, EPWM_EMULATION_FREE_RUN);
 
-    // 제한 값 검사
-    if (cmpa_val >= EPWM_TIMER1_PERIOD)
+    // 동기화 설정 (Master/Slave)
+    if(isMaster)
     {
-        cmpa_val = EPWM_TIMER1_PERIOD;
-    }
-
-    // Duty가 0%일 때는 하드웨어 SW Force Low 상태로 확실히 차단하고, 그렇지 않을 때 해제
-    if (cmpa_val == 0U)
-    {
-        EPWM_setActionQualifierContSWForceAction(EPWM_TIMER1_BASE, EPWM_AQ_OUTPUT_A, EPWM_AQ_SW_OUTPUT_LOW);
+        EPWM_disablePhaseShiftLoad(base);
+        /* 마스터(EPWM1)는 카운터가 0일 때 Sync-Out 펄스를 발생시킵니다 (최신 API 적용) */
+        EPWM_enableSyncOutPulseSource(base, EPWM_SYNC_OUT_PULSE_ON_CNTR_ZERO);
     }
     else
     {
-        EPWM_setActionQualifierContSWForceAction(EPWM_TIMER1_BASE, EPWM_AQ_OUTPUT_A, EPWM_AQ_SW_DISABLED);
+        EPWM_enablePhaseShiftLoad(base);
+        EPWM_setPhaseShift(base, 0U); // 동위상
+        EPWM_setCountModeAfterSync(base, EPWM_COUNT_MODE_UP_AFTER_SYNC);
+        /* 슬레이브는 자체적으로 Sync-Out을 낼 필요가 없으므로 구형 패스스루 코드를 삭제합니다. */
     }
 
-    EPWM_setCounterCompareValue(EPWM_TIMER1_BASE, EPWM_COUNTER_COMPARE_A, cmpa_val);
+    /* 
+     * 액션 한정기 (Action Qualifier) 설정 
+     * Active Low 하드웨어: LOW일 때 MOSFET ON.
+     * Duty에 비례하여 LOW 구간을 형성하도록 설정.
+     * UP_CMPA 시 HIGH (OFF 시작), DOWN_CMPA 시 LOW (ON 시작)
+     * 즉, 0 ~ CMPA 구간에서 LOW 이므로 CMPA 값이 커질수록 ON 구간 증가.
+     */
+    EPWM_setActionQualifierAction(base, EPWM_AQ_OUTPUT_A, EPWM_AQ_OUTPUT_HIGH, EPWM_AQ_OUTPUT_ON_TIMEBASE_UP_CMPA);
+    EPWM_setActionQualifierAction(base, EPWM_AQ_OUTPUT_A, EPWM_AQ_OUTPUT_LOW, EPWM_AQ_OUTPUT_ON_TIMEBASE_DOWN_CMPA);
+
+    /*
+     * 데드타임 (Deadband) 설정
+     * Top MOS = Active Low, Bottom MOS = Active Low.
+     * RED(A)는 반전 안 함(Active High Polarity), FED(B)는 반전 함(Active Low Polarity).
+     * 이렇게 하면 A 출력은 AQ와 동일(LOW시 ON), B 출력은 반전되어 상호 보완 동작.
+     */
+    EPWM_setDeadBandDelayMode(base, EPWM_DB_RED, true);
+    EPWM_setDeadBandDelayMode(base, EPWM_DB_FED, true);
+    EPWM_setDeadBandDelayPolarity(base, EPWM_DB_RED, EPWM_DB_POLARITY_ACTIVE_HIGH);
+    EPWM_setDeadBandDelayPolarity(base, EPWM_DB_FED, EPWM_DB_POLARITY_ACTIVE_LOW);
+    EPWM_setRisingEdgeDelayCount(base, EPWM_DB);
+    EPWM_setFallingEdgeDelayCount(base, EPWM_DB);
+
+    /*
+     * 트립존 (Trip Zone) 설정 (모두 OFF 상태를 위함)
+     * OST(One Shot Trip) 발생 시 강제로 HIGH(Active Low 이므로 MOSFET OFF) 출력
+     */
+    EPWM_setTripZoneAction(base, EPWM_TZ_ACTION_EVENT_TZA, EPWM_TZ_ACTION_HIGH);
+    EPWM_setTripZoneAction(base, EPWM_TZ_ACTION_EVENT_TZB, EPWM_TZ_ACTION_HIGH);
+    
+    // 초기에는 강제 OFF 상태로 시작
+    EPWM_forceTripZoneEvent(base, EPWM_TZ_FORCE_EVENT_OST);
 }
 
+/*
+@function    void Epwm_SetPhaseDutyAndState(uint32_t base, Epwm_PhaseState_t state, float32_t dutyPercent)
+@brief      특정 상(Phase)의 출력 상태(스위칭, 하단ON, 전체OFF) 및 Duty를 설정합니다.
+@param      base : EPWM 베이스 주소
+@param      state : 상 구동 상태 (Epwm_PhaseState_t)
+@param      dutyPercent: 0.0 ~ 100.0 (%)
+@return     void
+*/
+void Epwm_SetPhaseDutyAndState(uint32_t base, Epwm_PhaseState_t state, float32_t dutyPercent)
+{
+    if(state == EPWM_PHASE_OFF)
+    {
+        // 1. 상/하단 모두 OFF: 트립존을 강제 발생시켜 A, B 모두 HIGH로 출력
+        EPWM_forceTripZoneEvent(base, EPWM_TZ_FORCE_EVENT_OST);
+    }
+    else
+    {
+        // 트립존 해제
+        EPWM_clearTripZoneFlag(base, EPWM_TZ_INTERRUPT_OST | EPWM_TZ_FLAG_OST);
 
+        if(state == EPWM_PHASE_LOW_ON)
+        {
+            // 2. 하단만 연속 도통 (Top OFF, Bottom ON)
+            // Duty를 0%로 하면 AQ 출력이 계속 HIGH가 됨.
+            // A(RED)는 반전 안하므로 HIGH (Top OFF), B(FED)는 반전하므로 LOW (Bottom ON).
+            EPWM_setCounterCompareValue(base, EPWM_COUNTER_COMPARE_A, 0U);
+        }
+        else // EPWM_PHASE_SWITCHING
+        {
+            // 3. 정상 스위칭 (PWM 출력)
+            uint16_t cmpa_val = (uint16_t)(dutyPercent * ((float32_t)EPWM_TIMER_PERIOD / 100.0f));
+            if (cmpa_val >= EPWM_TIMER_PERIOD)
+            {
+                cmpa_val = EPWM_TIMER_PERIOD;
+            }
+            EPWM_setCounterCompareValue(base, EPWM_COUNTER_COMPARE_A, cmpa_val);
+        }
+    }
+}

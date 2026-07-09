@@ -1,9 +1,9 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Collections.Concurrent;
 
-namespace ATTLA_T_PC
+namespace ATTLA_PRT_PC
 {
     public class LogForm : Form
     {
@@ -66,3 +66,4 @@ namespace ATTLA_T_PC
         }
     }
 }
+

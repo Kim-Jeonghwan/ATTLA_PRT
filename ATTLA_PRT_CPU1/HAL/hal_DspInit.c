@@ -125,12 +125,7 @@ static void Initial_GPIO(void)
 */
 static void Init_GpioDin(void)
 {
-    // --- 모터 드라이버 피드백 및 홀 센서 ---
-    // DRV_nFAULT (GPIO 10)
-    GPIO_setPinConfig(GPIO_10_GPIO10);
-    GPIO_setPadConfig(GPIO_PIN_DRV_nFAULT, GPIO_PIN_TYPE_PULLUP);
-    GPIO_setDirectionMode(GPIO_PIN_DRV_nFAULT, GPIO_DIR_MODE_IN);
-    GPIO_setQualificationMode(GPIO_PIN_DRV_nFAULT, GPIO_QUAL_ASYNC);
+    // --- 모터 홀 센서 ---
 
     // HALL_A_IN (INLA, GPIO 11)
     GPIO_setPinConfig(GPIO_11_GPIO11);
@@ -203,26 +198,6 @@ static void Init_GpioDin(void)
 */
 static void Init_GpioDout(void)
 {
-    // --- 모터 드라이버 제어 출력 (DRV8343) ---
-    // DRV_ENABLE (GPIO 2 / EPWM2A)
-    GPIO_setPinConfig(GPIO_2_GPIO2);
-    GPIO_setPadConfig(GPIO_PIN_DRV_ENABLE, GPIO_PIN_TYPE_STD);
-    GPIO_setDirectionMode(GPIO_PIN_DRV_ENABLE, GPIO_DIR_MODE_OUT);
-    GPIO_writePin(GPIO_PIN_DRV_ENABLE, 0U); // Active High 이므로 기본 Low (OFF)
-
-    // DRV_DIR (INHC, GPIO 3 / EPWM2B)
-    GPIO_setPinConfig(GPIO_3_GPIO3);
-    GPIO_setPadConfig(GPIO_PIN_DRV_DIR, GPIO_PIN_TYPE_STD);
-    GPIO_setDirectionMode(GPIO_PIN_DRV_DIR, GPIO_DIR_MODE_OUT);
-    GPIO_writePin(GPIO_PIN_DRV_DIR, 0U); // Active High 이므로 기본 Low (OFF)
-
-    // DRV_nBRAKE (INLC, GPIO 4 / EPWM3A)
-    // DRV8343 1x PWM 모드 구동을 위해 브레이크 해제 상태(High)로 초기화
-    GPIO_setPinConfig(GPIO_4_GPIO4);
-    GPIO_setPadConfig(GPIO_PIN_DRV_nBRAKE, GPIO_PIN_TYPE_STD);
-    GPIO_setDirectionMode(GPIO_PIN_DRV_nBRAKE, GPIO_DIR_MODE_OUT);
-    GPIO_writePin(GPIO_PIN_DRV_nBRAKE, 1U); // Active Low 이므로 High 출력이 브레이크 해제 (Normal 구동) 상태임
-
     // --- 외부 장비 표시 및 제어용 IO ---
     // LED_nNORMAL (GPIO 31 할당)
     GPIO_setPinConfig(GPIO_31_GPIO31);
@@ -265,7 +240,6 @@ static void InitialPeripherals(void)
     // 주변장치 드라이버 초기화 (PBIT 진행을 위해 선행)
     Fram_Init();
     Encoder_Init();
-    MotorDriver_Init_Hardware(); // DRV8343 초기화 (1x PWM 모드 설정 포함)
     MotorCtrl_Init();            // 모터 제어기 (PID, DIR 핀 등) 초기화
 }
 

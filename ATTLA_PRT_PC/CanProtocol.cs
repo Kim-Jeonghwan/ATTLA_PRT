@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.IO.Ports;
 using System.Text;
 using System.Threading;
 using System.Collections.Generic;
 
-namespace ATTLA_T_PC
+namespace ATTLA_PRT_PC
 {
     public class CanProtocol : IProtocol
     {
@@ -170,3 +170,4 @@ namespace ATTLA_T_PC
         }
     }
 }
+

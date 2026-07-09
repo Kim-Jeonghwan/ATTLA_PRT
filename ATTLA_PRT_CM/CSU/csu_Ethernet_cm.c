@@ -1,4 +1,4 @@
-/**********************************************************************
+﻿/**********************************************************************
    Nexcom Co., Ltd.
    Filename         : csu_Ethernet_cm.c
    Version          : 00.09
@@ -447,7 +447,7 @@ void processReceivedEthernetPacket(uint8_t *pPacket, uint16_t length)
 
                     uint8_t *pPayload = pPacket + PAYLOAD_OFFSET;
 
-                    /* Dest ID가 나(ATTLA_T) 혹은 PC로부터 온 것인지 검사 */
+                    /* Dest ID가 나(ATTLA_PRT) 혹은 PC로부터 온 것인지 검사 */
                     if (pPayload[5U] == ETH_MY_ID || pPayload[5U] == ETH_FC_ID)
                     {
                         uint32_t rxTimestamp = ((uint32_t)pPayload[3U] << 24U) |
@@ -753,3 +753,4 @@ void Ethernet_StateMachine(void)
             break;
     }
 }
+
